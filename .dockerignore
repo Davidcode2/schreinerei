@@ -2,8 +2,12 @@
 .github
 .planning
 .worktrees
+**/.env
+**/.env.*
+.agents/local
 backup
 target
 frontend/node_modules
+frontend/dist
 frontend/playwright-report
 frontend/test-results

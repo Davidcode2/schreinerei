@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { extractUserFromToken, handleCallback, refreshAccessToken } from '../../lib/auth/keycloak'
 import { useAuthStore } from '../../lib/auth/authStore'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')
 
 interface CurrentUserResponse {
   role: string

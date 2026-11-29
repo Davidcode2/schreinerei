@@ -172,7 +172,7 @@ else
       frontend/*|dockerfile.frontend|nginx.conf)
         run_frontend=true
         ;;
-      src/*|tests/*|migrations/*|Cargo.toml|Cargo.lock|clippy.toml|dockerfile.backend|scripts/ci-selective.sh|.githooks/*)
+      src/*|tests/*|migrations/*|Cargo.toml|Cargo.lock|clippy.toml|dockerfile.backend|dockerfile.backend.dockerignore|scripts/ci-selective.sh|.githooks/*)
         run_backend=true
         ;;
       .github/workflows/*|.dockerignore)
@@ -186,7 +186,7 @@ else
       dockerfile.frontend|nginx.conf)
         validate_frontend_image=true
         ;;
-      dockerfile.backend)
+      dockerfile.backend|dockerfile.backend.dockerignore)
         validate_backend_image=true
         ;;
       .dockerignore)

@@ -1,0 +1,48 @@
+name: Local stack
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  worktree-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run browser smoke and verify worktree isolation
+        run: |
+          a="$RUNNER_TEMP/schreinerei-a"
+          b="$RUNNER_TEMP/schreinerei-b"
+          git worktree add --detach "$a" HEAD
+          git worktree add --detach "$b" HEAD
+          trap '"$a/scripts/dev" reset --yes; "$b/scripts/dev" reset --yes' EXIT
+
+          # Warm the Docker build cache once on a cold runner, then start both stacks.
+          docker compose --env-file /dev/null -p schreinerei-cache build backend frontend smoke
+          "$a/scripts/dev" up --json > "$RUNNER_TEMP/a.json" &
+          pid_a=$!
+          "$b/scripts/dev" up --json > "$RUNNER_TEMP/b.json" &
+          pid_b=$!
+          failed=0
+          wait "$pid_a" || failed=1
+          wait "$pid_b" || failed=1
+          if (( failed )); then
+            "$a/scripts/dev" logs
+            "$b/scripts/dev" logs
+            exit 1
+          fi
+          cat "$RUNNER_TEMP"/{a,b}.json
+          test "$("$a/scripts/dev" url)" != "$("$b/scripts/dev" url)"
+          db_a=$("$a/scripts/dev" db)
+          db_b=$("$b/scripts/dev" db)
+          test "$db_a" != "$db_b"
+          "$a/scripts/dev" smoke
+          "$b/scripts/dev" smoke
+          "$a/scripts/dev" reset --yes
+          test "$("$b/scripts/dev" db)" = "$db_b"
+          "$b/scripts/dev" smoke
+          echo 'PASS: two worktrees signed in independently; resetting A left B intact'

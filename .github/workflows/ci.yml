@@ -45,6 +45,7 @@ jobs:
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'dockerfile.backend'
+              - 'dockerfile.backend.dockerignore'
             contract:
               - 'frontend/src/types/generated.ts'
               - 'src/common/**'
@@ -60,6 +61,7 @@ jobs:
               - '.dockerignore'
             backend_image:
               - 'dockerfile.backend'
+              - 'dockerfile.backend.dockerignore'
               - '.dockerignore'
 
   test:
