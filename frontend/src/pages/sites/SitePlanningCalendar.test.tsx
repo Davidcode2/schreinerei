@@ -105,6 +105,26 @@ describe('SitePlanningCalendar', () => {
     )
   })
 
+  it('contains appointment details within the fixed-height card', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 25, 10))
+    server.use(http.get('*/api/v1/sites/site-1/appointments*', () => HttpResponse.json([{
+      id: 'appointment-1',
+      site_id: 'site-1',
+      title: 'Abnahme Küche Winter',
+      appointment_kind: 'customer_appointment',
+      starts_at: new Date(2026, 10, 25, 15).toISOString(),
+      ends_at: new Date(2026, 10, 25, 16, 30).toISOString(),
+      assigned_user_ids: ['Lena Hartmann'],
+    }])))
+
+    render(<SitePlanningCalendar siteId="site-1" assignments={[]} canEdit />)
+
+    const card = await screen.findByRole('button', { name: /abnahme küche winter.*lena hartmann/i })
+    expect(card).toHaveClass('overflow-hidden')
+    expect(card).toHaveTextContent('15:00 - 16:30')
+  })
+
   it('keeps the appointment dialog scrollable on smaller screens', async () => {
     const user = userEvent.setup()
 
