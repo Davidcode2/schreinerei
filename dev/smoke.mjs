@@ -31,7 +31,7 @@ try {
   const page = await browser.newPage({ serviceWorkers: 'block' })
   page.setDefaultTimeout(20_000)
   await page.goto(new URL('/login', origin).href)
-  await page.getByRole('button', { name: 'Mit Keycloak anmelden' }).click()
+  await page.getByRole('button', { name: 'Anmelden', exact: true }).click()
   await page.locator('#username').fill('admin@schreinerei.test')
   const password = page.locator('#password')
   if (!(await password.isVisible())) await page.locator('#kc-login').click()
