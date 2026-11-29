@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Textarea } from "@/components/ui/textarea"
 import { cn, formatDateTimeLocalInput, formatLocalDateKey, startOfLocalWeek } from "@/lib/utils"
+import { initialCalendarWeek, isPastDay, isPastSlot, useCalendarNow } from "@/lib/calendarTime"
 import {
   useCreateSiteAppointment,
   useDeleteSiteAppointment,
@@ -248,11 +249,8 @@ export function SitePlanningCalendar({
   assignments,
   canEdit,
 }: SitePlanningCalendarProps) {
-  const [currentWeek, setCurrentWeek] = useState(() => {
-    const now = new Date()
-    now.setHours(0, 0, 0, 0)
-    return now
-  })
+  const [currentWeek, setCurrentWeek] = useState(() => initialCalendarWeek(new Date()))
+  const now = useCalendarNow()
   const [draft, setDraft] = useState<PlannerDraft>(defaultDraft())
   const [dialogOpen, setDialogOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
@@ -293,6 +291,7 @@ export function SitePlanningCalendar({
   const isSaving = createAppointment.isPending || updateAppointment.isPending
 
   function openCreateDialog(day?: Date, hour?: number) {
+    if (day && isPastSlot(day, hour ?? 8, new Date())) return
     setDraft(defaultDraft(day, hour))
     setDialogOpen(true)
   }
@@ -397,6 +396,7 @@ export function SitePlanningCalendar({
           <Button
             variant="outline"
             size="icon"
+            aria-label="Vorherige Woche"
             className="h-9 w-9"
             onClick={() => {
               const previous = new Date(currentWeek)
@@ -412,6 +412,7 @@ export function SitePlanningCalendar({
           <Button
             variant="outline"
             size="icon"
+            aria-label="Nächste Woche"
             className="h-9 w-9"
             onClick={() => {
               const next = new Date(currentWeek)
@@ -461,17 +462,23 @@ export function SitePlanningCalendar({
                 Zeit
               </div>
               {days.map((day, index) => {
-                const isToday = formatLocalDateKey(day) === formatLocalDateKey(new Date())
+                const isToday = formatLocalDateKey(day) === formatLocalDateKey(now)
+                const createHour = isToday && isPastSlot(day, 8, now)
+                  ? Math.max(8, now.getHours() + 1)
+                  : 8
+                const unavailable = !canEdit || isPastDay(day, now) || createHour >= endHour
                 return (
                   <button
                     key={day.toISOString()}
                     type="button"
                     className={cn(
                       "border-l px-1 py-2 text-center transition-colors sm:px-3 sm:py-3 sm:text-left",
-                      canEdit && "hover:bg-accent/40",
-                      isToday && "bg-primary/10"
+                      !unavailable && "hover:bg-accent/40",
+                      isToday && "bg-primary/10",
+                      isPastDay(day, now) && "bg-muted/50 text-muted-foreground"
                     )}
-                    onClick={() => canEdit && openCreateDialog(day)}
+                    disabled={unavailable}
+                    onClick={() => canEdit && openCreateDialog(day, createHour)}
                   >
                     <div className="text-[10px] text-muted-foreground sm:text-xs">{dayNames[index]}</div>
                     <div className="text-xs font-semibold sm:text-sm">
@@ -516,15 +523,16 @@ export function SitePlanningCalendar({
                         <button
                           key={index}
                           type="button"
-                          className="block w-full border-b border-dashed border-border/70 text-left transition-colors hover:bg-accent/30 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring"
+                          className={cn("block w-full border-b border-dashed border-border/70 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-inset focus:ring-ring", isPastSlot(day, startHour + index, now) ? "bg-muted/50 cursor-not-allowed" : "hover:bg-accent/30")}
                           style={{ height: hourSlotHeight }}
                           aria-label={`Termin am ${formatSlotLabel(day, startHour + index)} erstellen`}
+                          disabled={isPastSlot(day, startHour + index, now)}
                           onClick={() => openCreateDialog(day, startHour + index)}
                         />
                       ) : (
                         <div
                           key={index}
-                          className="border-b border-dashed border-border/70"
+                          className={cn("border-b border-dashed border-border/70", isPastSlot(day, startHour + index, now) && "bg-muted/50")}
                           style={{ height: hourSlotHeight }}
                         />
                       )

@@ -1,11 +1,53 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { render, screen, waitFor } from '@/test/utils'
+import { fireEvent, render, screen, waitFor } from '@/test/utils'
 import { server } from '@/test/mocks/server'
 import { SitePlanningCalendar } from './SitePlanningCalendar'
 
 describe('SitePlanningCalendar', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('starts on the next week on Sunday across the year boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 27, 12))
+    server.use(http.get('*/api/v1/sites/site-1/appointments*', () => HttpResponse.json([])))
+
+    render(<SitePlanningCalendar siteId="site-1" assignments={[]} canEdit />)
+
+    expect(await screen.findByText('28. Dezember - 03. Januar 2027')).toBeInTheDocument()
+  })
+  it('disables past slots and preserves future slots as time advances', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 30))
+    server.use(http.get('*/api/v1/sites/site-1/appointments*', () => HttpResponse.json([])))
+    render(<SitePlanningCalendar siteId="site-1" assignments={[]} canEdit />)
+    const past = await screen.findByRole('button', { name: /termin am dienstag, 24.11. um 11:00 erstellen/i })
+    const current = screen.getByRole('button', { name: /termin am mittwoch, 25.11. um 10:00 erstellen/i })
+    const future = screen.getByRole('button', { name: /termin am mittwoch, 25.11. um 11:00 erstellen/i })
+    expect(past).toBeDisabled()
+    expect(current).toBeDisabled()
+    expect(future).toBeEnabled()
+    fireEvent.click(current)
+    fireEvent.keyDown(current, { key: 'Enter' })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    vi.setSystemTime(new Date(2026, 10, 25, 11, 1))
+    await waitFor(() => expect(future).toBeDisabled())
+  })
+  it('allows the exact hour boundary, then disables it and keeps navigation available', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 25, 10))
+    server.use(http.get('*/api/v1/sites/site-1/appointments*', () => HttpResponse.json([])))
+    render(<SitePlanningCalendar siteId="site-1" assignments={[]} canEdit />)
+    const slot = await screen.findByRole('button', { name: /termin am mittwoch, 25.11. um 10:00 erstellen/i })
+    expect(slot).toBeEnabled()
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0, 1))
+    await waitFor(() => expect(slot).toBeDisabled())
+    fireEvent.click(screen.getByRole('button', { name: /vorherige woche/i }))
+    expect(screen.getByText('16. November - 22. November 2026')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /nächste woche/i }))
+    expect(screen.getByText('23. November - 29. November 2026')).toBeInTheDocument()
+  })
   it('opens a new appointment draft from an empty calendar hour', async () => {
     const user = userEvent.setup()
     let submitted: Record<string, unknown> | null = null
