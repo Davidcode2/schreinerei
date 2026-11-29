@@ -82,6 +82,47 @@ async fn admin_imports_test_data_with_current_domain_values(pool: PgPool) {
     .expect("fixture counts");
     assert_eq!(fixture_counts, (5, 6, 20, 12, 3));
 
+    let attachments: Vec<(String, String, String, String)> = sqlx::query_as(
+        r#"
+        SELECT s.name, s.project_type, a.original_filename, activity.content
+        FROM site_activity_attachments a
+        JOIN sites s ON s.id = a.site_id AND s.tenant_id = a.tenant_id
+        JOIN site_activities activity ON activity.id = a.activity_id
+          AND activity.site_id = a.site_id AND activity.tenant_id = a.tenant_id
+        WHERE a.tenant_id = $1
+        ORDER BY s.name
+        "#,
+    )
+    .bind(context.tenant_id.0)
+    .fetch_all(&pool)
+    .await
+    .expect("demo photo associations");
+    assert_eq!(attachments.len(), 3);
+    for (site, filename, description) in [
+        (
+            "Bibliothek Villa Falkenried",
+            "regalmontage-villa-falkenried.png",
+            "Regalkorpusse",
+        ),
+        (
+            "Empfang Praxis Lindenhof",
+            "bestand-empfang-lindenhof.png",
+            "vor dem Umbau",
+        ),
+        (
+            "Küche Familie Winter",
+            "aufmass-kueche-winter.png",
+            "Bestandsküche",
+        ),
+    ] {
+        assert!(attachments
+            .iter()
+            .any(|(name, kind, file, content)| name == site
+                && kind == "external_site"
+                && file == filename
+                && content.contains(description)));
+    }
+
     let warning_counts: (i64, i64) = sqlx::query_as(
         r#"
         SELECT
