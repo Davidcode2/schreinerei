@@ -150,7 +150,7 @@ export function BillingSettingsSection({ isAdmin }: BillingSettingsSectionProps)
           <Textarea
             id="billing-sender-address"
             rows={3}
-            placeholder="z.B. Werkstrasse 1\n12345 Musterstadt"
+            placeholder={"z.B. Werkstrasse 1\n12345 Musterstadt"}
             value={senderAddress}
             onChange={(event) => setSenderAddress(event.target.value)}
             disabled={isLoading || updateBillingSettings.isPending}
