@@ -44,6 +44,15 @@ describe("SettingsPage", () => {
     })
   })
 
+  it("shows a multiline sender address placeholder", async () => {
+    mockData.billingSettings.sender_address = null
+    render(<SettingsPage />)
+
+    const address = await screen.findByLabelText(/absenderadresse/i)
+    await waitFor(() => expect(address).toHaveValue(""))
+    expect(address).toHaveAttribute("placeholder", "z.B. Werkstrasse 1\n12345 Musterstadt")
+  })
+
   it("shows test data controls to administrators", async () => {
     render(<SettingsPage />)
 
