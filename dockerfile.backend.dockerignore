@@ -1,0 +1,11 @@
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo/
+!.cargo/config.toml
+!.sqlx/
+!.sqlx/**
+!src/
+!src/**
+!migrations/
+!migrations/**

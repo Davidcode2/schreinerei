@@ -2,7 +2,7 @@ import { useAuthStore } from '../auth/authStore'
 import { refreshAccessToken } from '../auth/keycloak'
 import { toast } from 'sonner'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000'
+const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/$/, '')
 const MAX_REFRESH_RETRIES = 3
 const REFRESH_BASE_DELAY = 1000
 

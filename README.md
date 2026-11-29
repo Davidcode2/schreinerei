@@ -17,6 +17,38 @@ A multi-tenant construction management system built with Rust, Axum, and Postgre
 
 ## Local Development
 
+From any checkout or git worktree, with Docker and Compose v2.20+:
+
+```bash
+./scripts/dev up --json   # Builds, migrates, seeds, and prints the ready URL
+./scripts/dev smoke       # Runs a headless browser login and authenticated API check
+./scripts/dev down        # Stops this worktree; keeps its database and realm
+```
+
+Sign in with `admin@schreinerei.test` / `local-demo-only` for the synthetic
+**Demo-Werkstatt** tenant. Each worktree gets its own Compose project, volumes,
+and automatically assigned loopback ports. No `.env`, hosted Keycloak, or data
+dump is needed. The first run downloads images and compiles the app; subsequent
+runs reuse Docker's build cache.
+
+Use `./scripts/dev ps` and `./scripts/dev logs [service]` to diagnose failures.
+Use `./scripts/dev url` to rediscover the running URL, or
+`./scripts/dev reset --yes` to delete only this worktree's volumes. Reset after
+editing the realm fixture: Keycloak imports it only when the realm is absent.
+
+For backend-only testing, `db --migrate` starts PostgreSQL, applies migrations
+for SQLx's compile-time checks, and prints the connection string:
+
+```bash
+local_db="$(./scripts/dev db --migrate)" && DATABASE_URL="$local_db" cargo test
+```
+
+Use `db` without `--migrate` if you only need a PostgreSQL server. The full
+stack uses the production app Dockerfiles, but not Kubernetes/TLS, the landing
+page, or live Mollie and Keycloak admin integrations.
+
+### Manual backend setup
+
 ### 1. Clone and Setup
 
 ```bash
