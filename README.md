@@ -28,8 +28,10 @@ From any checkout or git worktree, with Docker and Compose v2.20+:
 Sign in with `admin@schreinerei.test` / `local-demo-only` for the synthetic
 **Demo-Werkstatt** tenant. Each worktree gets its own Compose project, volumes,
 and automatically assigned loopback ports. No `.env`, hosted Keycloak, or data
-dump is needed. The first run downloads images and compiles the app; subsequent
-runs reuse Docker's build cache.
+dump is needed. The first run downloads images and compiles the app with the
+fast, unoptimized Rust `smoke` profile; subsequent runs reuse Docker's build
+cache. CI also caches the Rust dependency layers across runs and builds the
+images once for both worktrees. Production images still use `release`.
 
 Use `./scripts/dev ps` and `./scripts/dev logs [service]` to diagnose failures.
 Use `./scripts/dev url` to rediscover the running URL, or
@@ -92,6 +94,14 @@ cargo run
 ```
 
 Server starts at `http://localhost:3000`
+
+### Faster Rust iteration
+
+Use `SQLX_OFFLINE=true cargo check --all-targets` for quick feedback without
+linking binaries. Use `cargo build --timings --bin schreinerei` to profile a
+build; Cargo writes the report to `target/cargo-timings/cargo-timing.html`.
+Dev and test builds keep source locations for backtraces but omit full debug
+symbols to reduce compile time and disk use.
 
 ## Testing
 
