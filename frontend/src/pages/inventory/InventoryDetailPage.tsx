@@ -309,13 +309,13 @@ export default function InventoryDetailPage() {
                 </div>
               )}
               {material.qr_code && (
-                <div className="flex items-start gap-2.5">
+                <div className="flex min-w-0 items-start gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent flex-shrink-0">
                     <QrCode className="h-3.5 w-3.5 text-muted-foreground" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-xs text-muted-foreground">QR-Code</p>
-                    <p className="text-sm font-mono">{material.qr_code}</p>
+                    <p className="break-all text-sm font-mono">{material.qr_code}</p>
                   </div>
                 </div>
               )}

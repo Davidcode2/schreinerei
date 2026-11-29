@@ -78,6 +78,24 @@ beforeEach(() => {
   )
 })
 
+describe("InventoryDetailPage details", () => {
+  it("preserves long QR identifiers with wrapping and shrinkable containers", async () => {
+    const qrCode = "DEMO-MAT-002-1ce8d7d0-2d9c-4fb1-b587-43699c290d02" + "A".repeat(100)
+    server.use(
+      http.get(apiPath("/inventory/materials/mat-123"), () =>
+        HttpResponse.json({ ...materialResponse, qr_code: qrCode })
+      )
+    )
+
+    render(<InventoryDetailPage />)
+
+    const value = await screen.findByText(qrCode)
+    expect(value).toHaveClass("break-all")
+    expect(value.parentElement).toHaveClass("min-w-0")
+    expect(value.parentElement?.parentElement).toHaveClass("min-w-0")
+  })
+})
+
 describe("InventoryDetailPage history", () => {
   it("renders material_added entries with badge, positive quantity, and attribution", async () => {
     server.use(
