@@ -196,10 +196,22 @@ export function useWithdrawMaterial() {
         disposal: data.disposal ?? false,
         last_package_taken: data.last_package_taken ?? false,
       }),
-    onSuccess: () => {
+    onSuccess: (material, { id, site_id }) => {
+      queryClient.setQueryData<Material>(["material", id], material)
+      queryClient.setQueriesData<Material[]>({ queryKey: ["materials"] }, (items) =>
+        items?.map((item) => item.id === id ? { ...item, ...material } : item)
+      )
       queryClient.invalidateQueries({ queryKey: ["materials"] })
-      queryClient.invalidateQueries({ queryKey: ["material"] })
+      queryClient.invalidateQueries({ queryKey: ["material", id] })
+      queryClient.invalidateQueries({ queryKey: ["material-history", id] })
+      queryClient.invalidateQueries({ queryKey: ["material-history-enriched", id] })
       queryClient.invalidateQueries({ queryKey: ["low-stock"] })
+      queryClient.invalidateQueries({ queryKey: ["inventory-alerts"] })
+      if (site_id) {
+        queryClient.invalidateQueries({ queryKey: ["site-material-history", site_id] })
+        queryClient.invalidateQueries({ queryKey: ["site-summary", site_id] })
+        queryClient.invalidateQueries({ queryKey: ["site-invoice-summary", site_id] })
+      }
     },
   })
 }

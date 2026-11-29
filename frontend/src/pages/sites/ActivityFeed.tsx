@@ -1,5 +1,5 @@
 import { ArrowRight, Camera, FileText, Package, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { DeleteConfirmDialog } from "@/components/shared/DeleteConfirmDialog";
@@ -10,6 +10,7 @@ import { apiClient } from "@/lib/api/client";
 import { useSiteMaterialHistory } from "@/lib/api/hooks";
 import { useDeleteActivity } from "@/lib/api/hooks/useSites";
 import type { Activity, ActivityAttachment } from "@/types/sites";
+import { SiteMaterialBookingDialog } from "./SiteMaterialBookingDialog";
 import {
 	buildMediaViewerPath,
 	extractAttachmentIdFromPhotoUrl,
@@ -25,6 +26,7 @@ const statusLabels: Record<string, string> = {
 interface ActivityFeedProps {
 	activities: Activity[];
 	siteId: string;
+	siteName: string;
 	maxItems?: number;
 }
 
@@ -366,9 +368,12 @@ function ActivityCard({
 export function ActivityFeed({
 	activities,
 	siteId,
+	siteName,
 	maxItems,
 }: ActivityFeedProps) {
 	const [activeTab, setActiveTab] = useState("notes");
+	const [booking, setBooking] = useState<{ materialId?: string } | null>(null);
+	const bookingTrigger = useRef<HTMLButtonElement | null>(null);
 	const [deleteTarget, setDeleteTarget] = useState<Activity | null>(null);
 	const { data: materialHistory, isLoading: isMaterialHistoryLoading } =
 		useSiteMaterialHistory(siteId);
@@ -448,11 +453,13 @@ export function ActivityFeed({
 
 				<TabsContent value="materials" className="mt-0">
 					<div className="mt-4">
-						<Button asChild className="h-10 gap-2 shadow-sm w-full sm:w-auto">
-							<Link to="/inventory">
+						<Button className="h-10 gap-2 shadow-sm w-full sm:w-auto"
+							onClick={(event) => {
+								bookingTrigger.current = event.currentTarget;
+								setBooking({});
+							}}>
 								<Package className="h-4 w-4" />
 								Material buchen
-							</Link>
 						</Button>
 					</div>
 					{isMaterialHistoryLoading ? (
@@ -504,18 +511,17 @@ export function ActivityFeed({
 									</div>
 									<div className="flex justify-end border-t border-border/60 px-4 py-2.5 bg-accent/30">
 										<Button
-											asChild
 											variant="ghost"
 											size="sm"
 											className="gap-1.5 text-xs text-muted-foreground hover:text-primary h-8"
 											aria-label={`Mehr von ${entry.material_name} entnehmen`}
+											onClick={(event) => {
+												bookingTrigger.current = event.currentTarget;
+												setBooking({ materialId: entry.material_id });
+											}}
 										>
-											<Link
-												to={`/inventory/${entry.material_id}?action=withdraw&siteId=${siteId}`}
-											>
 												<Plus className="h-3.5 w-3.5" />
 												Entnehmen
-											</Link>
 										</Button>
 									</div>
 								</Card>
@@ -530,6 +536,17 @@ export function ActivityFeed({
 					)}
 				</TabsContent>
 			</Tabs>
+
+			{booking && (
+				<SiteMaterialBookingDialog
+					site={{ id: siteId, name: siteName }}
+					{...booking.materialId && { initialMaterialId: booking.materialId }}
+					onClose={() => {
+						setBooking(null);
+						requestAnimationFrame(() => bookingTrigger.current?.focus());
+					}}
+				/>
+			)}
 
 			<DeleteConfirmDialog
 				open={deleteTarget !== null}

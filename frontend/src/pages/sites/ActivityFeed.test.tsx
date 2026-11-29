@@ -1,8 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { render, screen, waitFor } from "@/test/utils"
 import userEvent from "@testing-library/user-event"
-import { ActivityFeed } from "./ActivityFeed"
+import { ActivityFeed as Feed } from "./ActivityFeed"
+import type { ComponentProps } from "react"
 import { toast } from "sonner"
+
+function ActivityFeed(props: Omit<ComponentProps<typeof Feed>, "siteName">) {
+  return <Feed {...props} siteName="Baustelle Nord" />
+}
+
+vi.mock("./SiteMaterialBookingDialog", () => ({
+  SiteMaterialBookingDialog: ({ initialMaterialId, site }: {
+    initialMaterialId?: string; site: { id: string }
+  }) => <div role="dialog">{site.id}: {initialMaterialId ?? "Auswahl"}</div>,
+}))
 
 vi.mock("@/lib/api/hooks", () => ({
   useSiteMaterialHistory: vi.fn(),
@@ -94,10 +105,7 @@ describe("ActivityFeed material tab", () => {
     render(<ActivityFeed activities={[]} siteId="site-1" />)
     await userEvent.click(screen.getByRole("tab", { name: "Materialverlauf" }))
 
-    expect(screen.getByRole("link", { name: /material buchen/i })).toHaveAttribute(
-      "href",
-      "/inventory"
-    )
+    expect(screen.getByRole("button", { name: /material buchen/i })).toBeInTheDocument()
     expect(await screen.findByText("Betonschraube")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Betonschraube" })).toHaveAttribute(
       "href",
@@ -105,13 +113,12 @@ describe("ActivityFeed material tab", () => {
     )
     expect(screen.getByText("Kategorie: Befestigung")).toBeInTheDocument()
     expect(screen.getByText("Entnommen von: Max Mustermann")).toBeInTheDocument()
-    expect(
-      screen.getByRole("link", { name: "Mehr von Betonschraube entnehmen" })
-    ).toHaveAttribute("href", "/inventory/mat-1?action=withdraw&siteId=site-1")
     expect(screen.getByRole("link", { name: "Baustelle Nord" })).toHaveAttribute(
       "href",
       "/sites/site-1"
     )
+    await userEvent.click(screen.getByRole("button", { name: "Mehr von Betonschraube entnehmen" }))
+    expect(screen.getByRole("dialog")).toHaveTextContent("site-1: mat-1")
   })
 })
 

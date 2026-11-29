@@ -38,6 +38,7 @@ import { toast } from "sonner";
 import type { SiteInvoice, TimeEntry, WorkType } from "@/types/sites";
 import { TimeEntryDialog } from "./TimeEntryDialog";
 import { ActivityFeed } from "./ActivityFeed";
+import { SiteReservationAction } from "./SiteReservationAction";
 import { StatusChangeModal } from "./StatusChangeModal";
 import { CreateNoteModal } from "./CreateNoteModal";
 import { CameraUploadFlow } from "./CameraUploadFlow";
@@ -831,7 +832,7 @@ export default function SiteDetailPage() {
         description={site.customer_name}
         backTo="/sites"
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {isAdmin && (
               <Button
                 variant="outline"
@@ -842,6 +843,7 @@ export default function SiteDetailPage() {
                 Planen
               </Button>
             )}
+            <SiteReservationAction key={site.id} site={site} />
             <Button
               onClick={() => setShowTimeDialog(true)}
               className="gap-2 h-10 shadow-sm"
@@ -954,7 +956,7 @@ export default function SiteDetailPage() {
               </div>
             </CardHeader>
             <CardContent>
-              <ActivityFeed activities={activities || []} siteId={site.id} />
+              <ActivityFeed key={site.id} activities={activities || []} siteId={site.id} siteName={site.name} />
             </CardContent>
           </Card>
 

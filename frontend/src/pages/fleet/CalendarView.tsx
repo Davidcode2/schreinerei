@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useCalendar, useReservation } from "@/lib/api/hooks"
 import { cn, formatLocalDateKey, startOfLocalWeek } from "@/lib/utils"
 import type { CalendarEntry, ReservationSummary, ResourceType } from "@/types/fleet"
-import { ReservationConfirmationSheet } from "./ReservationConfirmationSheet"
+import { buildDefaultTimes, ReservationConfirmationSheet } from "./ReservationConfirmationSheet"
 import { ReservationDialog } from "./ReservationDialog"
 import {
   advanceRangeSelection,
@@ -16,11 +16,13 @@ import {
   type PendingRangeSelection,
 } from "./calendarRangeSelection"
 import { getResourceCalendarColor } from "./resourceCalendarColor"
+import type { Site } from "@/types/sites"
 
 interface CalendarViewProps {
   embedded?: boolean
   resourceType?: ResourceType
   siteId?: string
+  bookingSite?: Pick<Site, "id" | "name">
 }
 
 function getWeekDates(date: Date): { start: string; end: string } {
@@ -170,7 +172,7 @@ function CalendarViewSkeleton({ embedded, rows = 5 }: { embedded: boolean; rows?
   )
 }
 
-export default function CalendarView({ embedded = false, resourceType, siteId }: CalendarViewProps) {
+export default function CalendarView({ embedded = false, resourceType, siteId, bookingSite }: CalendarViewProps) {
   const [currentWeek, setCurrentWeek] = useState(() => {
     const now = new Date()
     now.setHours(0, 0, 0, 0)
@@ -500,7 +502,14 @@ export default function CalendarView({ embedded = false, resourceType, siteId }:
         </div>
       )}
 
-      {completedSelection && (
+      {completedSelection && bookingSite && (
+        <ProjectSlotReservation
+          selection={completedSelection}
+          bookingSite={bookingSite}
+          onClose={clearSelection}
+        />
+      )}
+      {completedSelection && !bookingSite && (
         <ReservationConfirmationSheet
           open
           onOpenChange={(open) => {
@@ -544,5 +553,25 @@ export default function CalendarView({ embedded = false, resourceType, siteId }:
         />
       )}
     </div>
+  )
+}
+
+function ProjectSlotReservation({ selection, bookingSite, onClose }: {
+  selection: CompletedRangeSelection & { resourceName: string }
+  bookingSite: NonNullable<CalendarViewProps["bookingSite"]>
+  onClose: () => void
+}) {
+  const [times] = useState(() => buildDefaultTimes(selection.startDate, selection.endDate, new Date()))
+  return (
+    <ReservationDialog
+      open
+      onOpenChange={(open) => { if (!open) onClose() }}
+      bookingSite={bookingSite}
+      resourceId={selection.resourceId}
+      resourceType={selection.resourceType}
+      resourceName={selection.resourceName}
+      initialStartTime={times.start}
+      initialEndTime={times.end}
+    />
   )
 }

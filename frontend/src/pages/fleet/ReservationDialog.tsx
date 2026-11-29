@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useId } from "react"
+import { Link } from "react-router-dom"
 import {
   Dialog,
   DialogContent,
@@ -36,6 +37,7 @@ import type {
   ReservationStatus,
   ConflictDetail,
 } from "@/types/fleet"
+import type { Site } from "@/types/sites"
 
 const formatDateToRfc3339 = (datetimeLocal: string): string => {
   const date = new Date(datetimeLocal)
@@ -67,24 +69,32 @@ interface ReservationDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   resourceId?: string
+  resourceName?: string
   resourceType?: ResourceType
   mode?: "create" | "edit"
   initialData?: Reservation
   initialStartTime?: string
   initialEndTime?: string
+  bookingSite?: Pick<Site, "id" | "name">
+  calendarPath?: string
 }
 
 export function ReservationDialog({
   open,
   onOpenChange,
   resourceId,
+  resourceName,
   resourceType,
   mode = "create",
   initialData,
   initialStartTime,
   initialEndTime,
+  bookingSite,
+  calendarPath,
 }: ReservationDialogProps) {
-  const fixedResourceType = initialData?.resource_type ?? resourceType ?? "vehicle"
+  const fieldId = useId()
+  const [selectedType, setSelectedType] = useState<ResourceType>("vehicle")
+  const fixedResourceType = initialData?.resource_type ?? resourceType ?? selectedType
   const [selectedResourceId, setSelectedResourceId] = useState(
     initialData?.resource_id ?? resourceId ?? ""
   )
@@ -98,6 +108,7 @@ export function ReservationDialog({
   const [purpose, setPurpose] = useState(initialData?.purpose ?? "")
   const [notes, setNotes] = useState(initialData?.notes ?? "")
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+  const [submitError, setSubmitError] = useState("")
 
   const { data: vehicles } = useVehicles()
   const { data: tools } = useTools()
@@ -121,7 +132,7 @@ export function ReservationDialog({
         setEndTime(formatDateTimeLocal(initialData.end_time))
         setPurpose(initialData.purpose ?? "")
         setNotes(initialData.notes ?? "")
-      } else if (mode === "create") {
+      } else if (mode === "create" && !bookingSite) {
         setSelectedResourceId(resourceId ?? "")
         setSiteId(preferences?.active_site_id ?? "")
         setStartTime(initialStartTime ?? "")
@@ -140,10 +151,14 @@ export function ReservationDialog({
     initialEndTime,
     preferences?.active_site_id,
     sites,
+    bookingSite,
   ])
 
-  const { data: availability } = useAvailability(
-    startTime && endTime && selectedResourceId
+  const start = Date.parse(startTime)
+  const end = Date.parse(endTime)
+  const validRange = Number.isFinite(start) && Number.isFinite(end) && end > start
+  const availabilityQuery = useAvailability(
+    mode === "create" && validRange && selectedResourceId
       ? {
           resource_type: fixedResourceType,
           resource_id: selectedResourceId,
@@ -153,25 +168,23 @@ export function ReservationDialog({
       : { resource_type: "vehicle", resource_id: "", start_time: "", end_time: "" }
   )
 
+  const availability = availabilityQuery.data
   const isAvailable = availability?.available ?? true
+  const canCreate = !createMutation.isPending && !!selectedResourceId && validRange
+    && (bookingSite ? availability?.available === true && !availabilityQuery.isFetching && !availabilityQuery.isError : isAvailable)
+  const pending = createMutation.isPending || updateMutation.isPending
 
   const handleSubmit = async () => {
-    if (!selectedResourceId || !startTime || !endTime) {
-      toast.error("Bitte füllen Sie alle Pflichtfelder aus")
-      return
-    }
-
-    if (mode === "create" && !isAvailable) {
-      toast.error("Die Resource ist zu diesem Zeitpunkt nicht verfügbar")
-      return
-    }
+    if (pending || !selectedResourceId || !validRange || (mode === "create" && !canCreate)) return
+    setSubmitError("")
+    const destination = (bookingSite?.id ?? siteId) || null
 
     try {
       if (mode === "edit" && initialData) {
         await updateMutation.mutateAsync({
           id: initialData.id,
-          site_id: siteId || null,
-          project_id: siteId || null,
+          site_id: destination,
+          project_id: destination,
           start_time: formatDateToRfc3339(startTime),
           end_time: formatDateToRfc3339(endTime),
           purpose: purpose.trim() || null,
@@ -182,8 +195,8 @@ export function ReservationDialog({
         await createMutation.mutateAsync({
           resource_type: fixedResourceType,
           resource_id: selectedResourceId,
-          site_id: siteId || null,
-          project_id: siteId || null,
+          site_id: destination,
+          project_id: destination,
           start_time: formatDateToRfc3339(startTime),
           end_time: formatDateToRfc3339(endTime),
           purpose: purpose.trim() || null,
@@ -193,9 +206,8 @@ export function ReservationDialog({
       }
       onOpenChange(false)
     } catch {
-      toast.error(
-        mode === "edit" ? "Aktualisierung fehlgeschlagen" : "Reservierung fehlgeschlagen"
-      )
+      setSubmitError(mode === "edit" ? "Aktualisierung fehlgeschlagen" : "Reservierung fehlgeschlagen. Prüfen Sie die Verfügbarkeit und versuchen Sie es erneut.")
+      if (mode === "create") void availabilityQuery.refetch()
     }
   }
 
@@ -227,8 +239,8 @@ export function ReservationDialog({
 
   return (
     <>
-      <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-h-[90vh] sm:max-w-lg">
+      <Dialog open={open} onOpenChange={(nextOpen) => { if (!pending) onOpenChange(nextOpen) }}>
+      <DialogContent showCloseButton={!pending} className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-h-[90vh] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent">
@@ -237,7 +249,7 @@ export function ReservationDialog({
             {mode === "edit" ? "Reservierung bearbeiten" : "Reservierung erstellen"}
           </DialogTitle>
           <DialogDescription>
-            {mode === "edit" ? "Reservierungsdetails ändern" : "Neue Reservierung anlegen"}
+            {bookingSite ? `Projekt: ${bookingSite.name}` : mode === "edit" ? "Reservierungsdetails ändern" : "Neue Reservierung anlegen"}
           </DialogDescription>
         </DialogHeader>
 
@@ -289,9 +301,10 @@ export function ReservationDialog({
           )}
 
           <div className="space-y-4 rounded-xl border border-border/70 bg-card/70 p-4 shadow-sm">
-            <div className="space-y-2">
-              <Label>Projekt (optional)</Label>
+            {!bookingSite && <div className="space-y-2">
+              <Label htmlFor={`${fieldId}-site`}>Projekt (optional)</Label>
               <select
+                id={`${fieldId}-site`}
                 className="h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:ring-2 focus:ring-ring focus:ring-offset-2"
                 value={siteId}
                 onChange={(event) => setSiteId(event.target.value)}
@@ -303,7 +316,27 @@ export function ReservationDialog({
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
+
+            {bookingSite && !isEditing && !resourceType && (
+              <div className="space-y-2">
+                <Label htmlFor={`${fieldId}-type`}>Ressourcentyp</Label>
+                <select
+                  id={`${fieldId}-type`}
+                  className="h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  value={selectedType}
+                  disabled={pending}
+                  onChange={(event) => {
+                    setSelectedType(event.target.value as ResourceType)
+                    setSelectedResourceId("")
+                  }}
+                >
+                  <option value="vehicle">Fahrzeug</option>
+                  <option value="tool">Werkzeug</option>
+                  <option value="machine">Maschine</option>
+                </select>
+              </div>
+            )}
 
             {canTransition && (
               <div className="space-y-2">
@@ -324,11 +357,18 @@ export function ReservationDialog({
                 <Label>Ressource</Label>
                 <p className="text-sm font-medium">{initialData.resource_name}</p>
               </div>
+            ) : resourceName ? (
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Ressource</p>
+                <p className="text-sm font-medium">{resourceName}</p>
+              </div>
             ) : (
               !resourceId && (
                 <div className="space-y-2">
-                  <Label>Ressource</Label>
+                  <Label htmlFor={`${fieldId}-resource`}>Ressource</Label>
                   <select
+                    id={`${fieldId}-resource`}
+                    disabled={pending}
                     className="h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm focus:ring-2 focus:ring-ring focus:ring-offset-2"
                     value={selectedResourceId}
                     onChange={(e) => setSelectedResourceId(e.target.value)}
@@ -355,8 +395,10 @@ export function ReservationDialog({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label>Von</Label>
+                <Label htmlFor={`${fieldId}-start`}>Von</Label>
                 <Input
+                  id={`${fieldId}-start`}
+                  disabled={pending}
                   type="datetime-local"
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
@@ -364,8 +406,10 @@ export function ReservationDialog({
                 />
               </div>
               <div className="space-y-2">
-                <Label>Bis</Label>
+                <Label htmlFor={`${fieldId}-end`}>Bis</Label>
                 <Input
+                  id={`${fieldId}-end`}
+                  disabled={pending}
                   type="datetime-local"
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
@@ -375,6 +419,19 @@ export function ReservationDialog({
             </div>
           </div>
 
+          {startTime && endTime && !validRange && (
+            <p role="alert" className="text-sm text-destructive">Das Ende muss nach dem Start liegen.</p>
+          )}
+          {bookingSite && selectedResourceId && validRange && (
+            <div role="status" className="text-sm">
+              {availabilityQuery.isFetching ? "Verfügbarkeit wird geprüft …"
+                : availabilityQuery.isError ? (
+                  <Button variant="outline" onClick={() => void availabilityQuery.refetch()}>
+                    Verfügbarkeit erneut prüfen
+                  </Button>
+                ) : availability?.available ? "Im gewählten Zeitraum verfügbar." : null}
+            </div>
+          )}
           {mode === "create" && startTime && endTime && !isAvailable && (
             <div className="space-y-3 rounded-xl border border-warning/20 bg-warning/10 p-4">
               <div className="flex items-center gap-2 text-sm">
@@ -412,26 +469,30 @@ export function ReservationDialog({
             </div>
           )}
 
-          <div className="space-y-2 rounded-xl border border-border/70 bg-card/70 p-4 shadow-sm">
-            <Label>Zweck (optional)</Label>
+          <details open={bookingSite ? undefined : true} className="space-y-3 rounded-xl border border-border/70 bg-card/70 p-4 shadow-sm">
+            <summary className="cursor-pointer text-sm font-medium">Optionale Angaben</summary>
+            <Label htmlFor={`${fieldId}-purpose`}>Zweck (optional)</Label>
             <Input
+              id={`${fieldId}-purpose`}
+              disabled={pending}
               maxLength={160}
               placeholder="z.B. Montage vor Ort"
               value={purpose}
               onChange={(e) => setPurpose(e.target.value)}
               className="h-11"
             />
-          </div>
 
-          <div className="space-y-2 rounded-xl border border-border/70 bg-card/70 p-4 shadow-sm">
-            <Label>Notiz (optional)</Label>
+            <Label htmlFor={`${fieldId}-notes`}>Notiz (optional)</Label>
             <Input
+              id={`${fieldId}-notes`}
+              disabled={pending}
               placeholder="z.B. Für Projekt Müller"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               className="h-11"
             />
-          </div>
+          </details>
+          {submitError && <p role="alert" className="text-sm text-destructive">{submitError}</p>}
         </div>
 
         <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border/70 bg-background pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -447,18 +508,22 @@ export function ReservationDialog({
                 <Trash2 className="h-4 w-4" />
                 {deleteMutation.isPending ? "Wird gelöscht..." : "Löschen"}
               </Button>
+            ) : calendarPath && !pending ? (
+              <Button asChild variant="ghost" className="w-full sm:w-auto">
+                <Link to={calendarPath}>Im Kalender planen</Link>
+              </Button>
             ) : null}
           </div>
           <div className="flex w-full justify-end gap-2 sm:w-auto">
-            <Button variant="outline" onClick={() => onOpenChange(false)} className="shadow-sm">
+            <Button variant="outline" disabled={pending} onClick={() => onOpenChange(false)} className="shadow-sm">
               Abbrechen
             </Button>
             <Button
               onClick={handleSubmit}
               disabled={
                 mode === "create"
-                  ? createMutation.isPending || !isAvailable
-                  : updateMutation.isPending
+                  ? !canCreate
+                  : pending || !validRange
               }
               className="shadow-sm"
             >

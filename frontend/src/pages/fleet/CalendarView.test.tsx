@@ -319,6 +319,22 @@ describe("CalendarView", () => {
     expect(screen.queryByText(/bis/)).not.toBeInTheDocument()
   })
 
+  it("keeps the project fixed for bookings from the site calendar without filtering out other bookings", async () => {
+    const user = userEvent.setup()
+    render(<CalendarView embedded bookingSite={{ id: "site-2", name: "Baustelle Süd" }} />)
+
+    expect(useCalendar).toHaveBeenCalledWith(expect.not.objectContaining({ site_id: "site-2" }))
+    const [dayButton] = getCalendarButtons()
+    await user.click(requireElement(dayButton))
+    await user.click(requireElement(dayButton))
+
+    const dialog = await screen.findByRole("dialog")
+    expect(dialog).toHaveAccessibleDescription("Projekt: Baustelle Süd")
+    expect(screen.queryByLabelText("Projekt (optional)")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Reservieren" }))
+    expect(mutateAsyncMock).toHaveBeenCalledWith(expect.objectContaining({ site_id: "site-2", project_id: "site-2" }))
+  })
+
   it("clears the selection when the user cancels confirmation", async () => {
     const user = userEvent.setup()
     render(<CalendarView embedded />)

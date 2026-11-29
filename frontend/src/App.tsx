@@ -29,6 +29,7 @@ import {
 import { InventorySettingsPage, SettingsPage } from "@/pages/settings";
 import ScanPage from "@/pages/qr/ScanPage";
 import NotFoundPage from "@/pages/NotFoundPage";
+import { SiteCalendarPage } from "@/pages/sites/SiteCalendarPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -90,6 +91,7 @@ function AppRoutes() {
                   element={<SiteHistoryReportPage />}
                 />
                 <Route path="/sites/:id/*" element={<SiteDetailPage />} />
+                <Route path="/sites/:id/calendar" element={<SiteCalendarPage />} />
                 <Route
                   path="/sites/:id/media/:activityId/:attachmentId/:slug?"
                   element={<SiteDetailPage />}
