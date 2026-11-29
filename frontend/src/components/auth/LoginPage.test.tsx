@@ -13,4 +13,11 @@ describe("LoginPage", () => {
 
     expect(signupLink).toHaveAttribute("href", "/signup")
   })
+
+  it("offers sign-in and explains how to join an existing organisation", () => {
+    render(<LoginPage />)
+
+    expect(screen.getByRole("button", { name: "Anmelden" })).toBeInTheDocument()
+    expect(screen.getByText(/bitten sie jemanden aus ihrem team um eine einladung per e-mail/i)).toBeInTheDocument()
+  })
 })

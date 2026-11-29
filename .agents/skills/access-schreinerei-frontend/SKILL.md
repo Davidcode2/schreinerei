@@ -49,7 +49,7 @@ Useful existing repo material:
 
    Current flow learned from the live app and source:
    - Visit `http://localhost:5175/login`
-   - Click `Mit Keycloak anmelden`
+   - Click `Anmelden`
    - Keycloak opens at `https://auth.jakob-lingel.dev/...`
    - Step 1: fill `Username or email`
    - Click `Sign In`
@@ -60,7 +60,7 @@ Useful existing repo material:
 4. For automation, prefer reusing the repo's existing login assumptions before inventing a new flow.
 
    Current automation anchors:
-   - Login button text in app: `Mit Keycloak anmelden`
+   - Login button text in app: `Anmelden`
    - Keycloak username selector: `input#username` / `#username`
    - Keycloak password selector: `input#password` / `#password`
    - Submit button selector: `button:has-text("Sign In")` or `#kc-login`
