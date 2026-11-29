@@ -20,11 +20,10 @@
   paper: "a4",
   margin: (top: 20mm, bottom: 18mm, x: 18mm),
 )
-#set text(size: 10pt)
+#set text(font: "Source Sans 3", size: 10pt)
 #set par(leading: 0.75em)
 #show heading.where(level: 1): set text(fill: accent)
 #show heading.where(level: 2): set text(fill: accent)
-#show table.cell.where(y: 0): set text(weight: "bold")
 
 #align(right)[
   #text(size: 8.5pt, fill: muted)[#invoice.sender_compact]
@@ -36,6 +35,7 @@
   columns: (2fr, 1fr),
   gutter: 18pt,
   stroke: none,
+  inset: 0pt,
   [
     = Rechnung
     #text(size: 10.5pt, fill: muted)[#invoice.project_name]
@@ -48,7 +48,7 @@
     #invoice.issued_at
     #if invoice.due_on != "" [
       #v(6pt)
-      *Faellig am* \
+      *Fällig am* \
       #invoice.due_on
     ]
   ],
@@ -60,6 +60,7 @@
   columns: (1fr, 1fr),
   gutter: 18pt,
   stroke: none,
+  inset: 0pt,
   [
     == Rechnung von
     #invoice.sender_name \
@@ -81,12 +82,13 @@
   columns: (1fr, 1fr),
   gutter: 18pt,
   stroke: none,
+  inset: 0pt,
   [
     #value-row("Abrechnungsreferenz", invoice.billing_reference)
     #value-row("Angebot", invoice.quote_reference)
   ],
   [
-    *Arbeitszeit gesamt:* #invoice.labor_total_hours \
+    #text(fill: accent)[*Arbeitszeit gesamt: #invoice.labor_total_hours*] \
     *Materialbewegungen:* #invoice.material_withdrawal_count
     #if invoice.budget_amount != "" [
       \
@@ -100,23 +102,32 @@
 #table(
   columns: (3.2fr, 0.9fr, 1.1fr, 1.4fr, 1.4fr, 1.4fr),
   align: (left, right, right, right, right, right),
-  inset: 6pt,
+  inset: (x: 5pt, y: 7pt),
+  stroke: none,
+  fill: (x, y) => if y == 0 { rgb("#f1f5f9") } else { none },
+  table.hline(y: 1, stroke: 0.7pt + rgb("#cbd5e1")),
   table.header(
-    [Leistung],
-    [Menge],
-    [Einheit],
-    [Erfasst],
-    [Satz],
-    [Summe],
+    [*Leistung*],
+    [*Menge*],
+    [*Einheit*],
+    [*Erfasst*],
+    [*Satz*],
+    [*Summe*],
   ),
   ..invoice.line_items.map(item => (
-    [#item.description],
+    [#if item.is_labor { text(fill: accent, weight: "bold", item.description) } else { item.description }],
     [#item.quantity],
     [#item.unit],
     [#item.source_count],
     [#item.unit_price],
     [#item.line_total],
   )).flatten(),
+  ..if invoice.labor_subtotal != "" {
+    (
+      table.cell(colspan: 5, align: right)[*Arbeitskosten gesamt*],
+      [*#invoice.labor_subtotal*],
+    )
+  } else { () },
 )
 
 #if invoice.subtotal_amount != "" [

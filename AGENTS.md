@@ -89,9 +89,12 @@ mod submodule;  // Looks for src/module_name/submodule.rs
 
 Every query MUST be scoped to TenantId. Use request context to extract TenantId from Keycloak JWT.
 
-### Local Testing in Worktrees
+### Worktree Workflow
 
-Create git worktrees under `.worktrees/` and run these commands from your worktree:
+Do all work in a new git worktree under `.worktrees/`, created from a fresh
+checkout of the target base branch. Do not work directly in the main checkout.
+
+For local testing, run these commands from your worktree:
 
 ```bash
 ./scripts/dev up --json   # Ready URL on stdout; progress on stderr

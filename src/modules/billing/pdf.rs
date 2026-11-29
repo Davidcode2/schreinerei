@@ -18,6 +18,10 @@ static INVOICE_ENGINE: LazyLock<TypstEngine<typst_as_lib::TypstTemplateMainFile>
     LazyLock::new(|| {
         TypstEngine::builder()
             .main_file(TEMPLATE)
+            .fonts([
+                include_bytes!("fonts/SourceSans3-Regular.otf").as_slice(),
+                include_bytes!("fonts/SourceSans3-Bold.otf").as_slice(),
+            ])
             .search_fonts_with(
                 TypstKitFontOptions::new()
                     .include_system_fonts(false)
@@ -221,6 +225,12 @@ fn invoice_typst_input(invoice: &Invoice, snapshot: &InvoiceSnapshot) -> Dict {
         "line_items".into(),
         invoice_line_items(snapshot.line_items.as_slice()).into_value(),
     );
+    invoice_dict.insert(
+        "labor_subtotal".into(),
+        labor_subtotal(&snapshot.line_items)
+            .unwrap_or_default()
+            .into_value(),
+    );
 
     let mut inputs = Dict::new();
     inputs.insert("invoice".into(), invoice_dict.into_value());
@@ -263,6 +273,10 @@ fn invoice_line_items(line_items: &[InvoiceSnapshotLineItem]) -> Vec<Dict> {
 fn build_line_item(line_item: &InvoiceSnapshotLineItem) -> Dict {
     let mut item = Dict::new();
     item.insert(
+        "is_labor".into(),
+        matches!(line_item.source.as_str(), "labor_site" | "labor_workshop").into_value(),
+    );
+    item.insert(
         "description".into(),
         line_item.description.clone().into_value(),
     );
@@ -296,6 +310,7 @@ fn build_line_item(line_item: &InvoiceSnapshotLineItem) -> Dict {
 
 fn fallback_line_item() -> Dict {
     let mut item = Dict::new();
+    item.insert("is_labor".into(), false.into_value());
     item.insert(
         "description".into(),
         "Keine abrechenbaren Positionen erfasst"
@@ -308,6 +323,22 @@ fn fallback_line_item() -> Dict {
     item.insert("unit_price".into(), "-".to_string().into_value());
     item.insert("line_total".into(), "-".to_string().into_value());
     item
+}
+
+fn labor_subtotal(items: &[InvoiceSnapshotLineItem]) -> Option<String> {
+    let labor: Vec<_> = items
+        .iter()
+        .filter(|item| matches!(item.source.as_str(), "labor_site" | "labor_workshop"))
+        .collect();
+    if !labor.iter().any(|item| item.source == "labor_site")
+        || !labor.iter().any(|item| item.source == "labor_workshop")
+    {
+        return None;
+    }
+    labor
+        .iter()
+        .try_fold(0_i64, |sum, item| sum.checked_add(item.line_total_cents?))
+        .map(format_euro_cents)
 }
 
 fn split_non_empty_lines(value: &str) -> Vec<String> {
@@ -325,6 +356,7 @@ fn localized_unit(unit: &str) -> String {
         "pieces" => "Stk.".to_string(),
         "days" => "Tage".to_string(),
         "project" => "Projekt".to_string(),
+        "Quadratmeter" | "quadratmeter" | "sqm" => "m²".to_string(),
         other => other.to_string(),
     }
 }
@@ -383,6 +415,36 @@ mod tests {
     use crate::common::types::{InvoiceId, SiteId, TenantId};
     use crate::modules::billing::domain::{BillingTaxMode, InvoiceStatus};
     use crate::modules::sites::domain::InvoicePricingMode;
+
+    #[test]
+    fn abbreviates_square_meter_without_changing_other_units() {
+        assert_eq!(localized_unit("Quadratmeter"), "m²");
+        assert_eq!(localized_unit("quadratmeter"), "m²");
+        assert_eq!(localized_unit("m²"), "m²");
+        assert_eq!(localized_unit("Meter"), "Meter");
+    }
+
+    #[test]
+    fn labor_subtotal_requires_both_priced_labor_types() {
+        let item = |source: &str, total: Option<i64>| InvoiceSnapshotLineItem {
+            source: source.to_string(),
+            description: String::new(),
+            quantity: 1.0,
+            unit: "hours".to_string(),
+            source_count: 1,
+            priced: total.is_some(),
+            unit_price_cents: total,
+            line_total_cents: total,
+        };
+        let site = item("labor_site", Some(1000));
+        let workshop = item("labor_workshop", Some(2500));
+        assert_eq!(labor_subtotal(&[site.clone()]), None);
+        assert_eq!(
+            labor_subtotal(&[site.clone(), workshop]),
+            Some("35,00 EUR".to_string())
+        );
+        assert_eq!(labor_subtotal(&[site, item("labor_workshop", None)]), None);
+    }
 
     #[test]
     fn generates_valid_pdf_bytes_from_snapshot() {
