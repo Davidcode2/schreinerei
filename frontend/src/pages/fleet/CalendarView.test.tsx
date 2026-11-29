@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import userEvent from "@testing-library/user-event"
 import { fireEvent, render, screen, waitFor } from "@/test/utils"
 import CalendarView from "./CalendarView"
@@ -85,6 +85,8 @@ function setCalendarData(resources: Array<{
 
 describe("CalendarView", () => {
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 10, 23, 0, 0))
     mutateAsyncMock.mockReset()
     mutateAsyncMock.mockResolvedValue({ id: "reservation-1" })
 
@@ -123,6 +125,20 @@ describe("CalendarView", () => {
         reservations: [],
       },
     ])
+  })
+
+  afterEach(() => vi.useRealTimers())
+
+  it("starts next week on Saturday and allows navigating back without selecting past days", () => {
+    vi.setSystemTime(new Date(2026, 11, 26, 10))
+    render(<CalendarView embedded />)
+    expect(screen.getByText("Dezember 2026 - Januar 2027")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: /vorherige woche/i }))
+    const days = getCalendarButtons()
+    expect(days[0]).toBeDisabled()
+    expect(days[5]).toBeEnabled()
+    fireEvent.click(days[0]!)
+    expect(days[0]).toHaveAttribute("data-selection-state", "idle")
   })
 
   it("marks the first empty-day tap as pending without opening confirmation", async () => {

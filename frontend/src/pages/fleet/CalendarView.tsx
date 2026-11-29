@@ -7,6 +7,7 @@ import { LoadingSpinner, EmptyState, PageHeader } from "@/components/shared"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCalendar, useReservation } from "@/lib/api/hooks"
 import { cn, formatLocalDateKey, startOfLocalWeek } from "@/lib/utils"
+import { initialCalendarWeek, isPastDay, useCalendarNow } from "@/lib/calendarTime"
 import type { CalendarEntry, ReservationSummary, ResourceType } from "@/types/fleet"
 import { ReservationConfirmationSheet } from "./ReservationConfirmationSheet"
 import { ReservationDialog } from "./ReservationDialog"
@@ -43,6 +44,9 @@ function formatWeekHeader(startDate: Date): string {
   const endMonth = endDate.toLocaleDateString("de-DE", { month: "long" })
   const year = startDate.getFullYear()
 
+  if (year !== endDate.getFullYear()) {
+    return `${startMonth} ${year} - ${endMonth} ${endDate.getFullYear()}`
+  }
   if (startMonth === endMonth) {
     return `${startMonth} ${year}`
   }
@@ -171,11 +175,8 @@ function CalendarViewSkeleton({ embedded, rows = 5 }: { embedded: boolean; rows?
 }
 
 export default function CalendarView({ embedded = false, resourceType, siteId }: CalendarViewProps) {
-  const [currentWeek, setCurrentWeek] = useState(() => {
-    const now = new Date()
-    now.setHours(0, 0, 0, 0)
-    return now
-  })
+  const [currentWeek, setCurrentWeek] = useState(() => initialCalendarWeek(new Date()))
+  const now = useCalendarNow()
 
   const [pendingSelection, setPendingSelection] = useState<PendingRangeSelection | null>(null)
   const [completedSelection, setCompletedSelection] = useState<
@@ -210,7 +211,7 @@ export default function CalendarView({ embedded = false, resourceType, siteId }:
     setCurrentWeek(newWeek)
   }
 
-  const today = formatLocalDateKey(new Date())
+  const today = formatLocalDateKey(now)
 
   const clearSelection = () => {
     setPendingSelection(null)
@@ -222,6 +223,11 @@ export default function CalendarView({ embedded = false, resourceType, siteId }:
   }
 
   const handleSlotClick = (entry: CalendarEntry, dateStr: string) => {
+    if (dateStr < formatLocalDateKey(new Date())) return
+    if (pendingSelection && pendingSelection.firstDate < formatLocalDateKey(new Date())) {
+      setPendingSelection(null)
+      return
+    }
     const selectionResult = advanceRangeSelection(pendingSelection, {
       resourceId: entry.resource_id,
       resourceType: entry.resource_type as ResourceType,
@@ -252,10 +258,10 @@ export default function CalendarView({ embedded = false, resourceType, siteId }:
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-1.5">
-          <Button variant="outline" size="icon" onClick={prevWeek} className="h-9 w-9 shadow-sm">
+          <Button variant="outline" size="icon" aria-label="Vorherige Woche" onClick={prevWeek} className="h-9 w-9 shadow-sm">
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <Button variant="outline" size="icon" onClick={nextWeek} className="h-9 w-9 shadow-sm">
+          <Button variant="outline" size="icon" aria-label="Nächste Woche" onClick={nextWeek} className="h-9 w-9 shadow-sm">
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
@@ -376,6 +382,7 @@ export default function CalendarView({ embedded = false, resourceType, siteId }:
                     const date = new Date(weekStart)
                     date.setDate(date.getDate() + i)
                     const dateStr = formatLocalDateKey(date)
+                    const past = isPastDay(date, now)
 
                     const dayReservations = entry.reservations.filter((r: ReservationSummary) => {
                       const startDate = formatLocalDateKey(new Date(r.start_time))
@@ -403,15 +410,17 @@ export default function CalendarView({ embedded = false, resourceType, siteId }:
                         : ""
 
                     return (
-                      <div key={i} className="bg-background">
+                      <div key={i} className={past ? "bg-muted/50" : "bg-background"}>
                         {isEmpty ? (
                           <button
                             type="button"
                             className={cn(
-                              "h-full min-h-[72px] w-full p-1 transition hover:bg-muted/40 sm:min-h-[88px] sm:p-2",
+                              "h-full min-h-[72px] w-full p-1 transition sm:min-h-[88px] sm:p-2",
+                              past ? "cursor-not-allowed" : "hover:bg-muted/40",
                               selectionClassName
                             )}
                             aria-label={`${entry.resource_name} am ${formatDateLabel(dateStr)} auswaehlen`}
+                            disabled={past}
                             aria-pressed={isPendingStart || isCompletedSelection}
                             data-selection-state={
                               isPendingStart

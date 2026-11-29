@@ -713,6 +713,8 @@ describe("SiteDetailPage", () => {
   it("shows the dedicated appointment planner instead of the fleet reservation calendar", async () => {
     window.history.pushState({}, "", "/sites/site-1");
     const appointmentStart = new Date();
+    if (appointmentStart.getDay() === 6) appointmentStart.setDate(appointmentStart.getDate() + 2);
+    if (appointmentStart.getDay() === 0) appointmentStart.setDate(appointmentStart.getDate() + 1);
     appointmentStart.setHours(8, 30, 0, 0);
     const appointmentEnd = new Date(appointmentStart);
     appointmentEnd.setHours(10, 0, 0, 0);
