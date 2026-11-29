@@ -552,7 +552,7 @@ export function SitePlanningCalendar({
                           key={`${appointment.id}-${dateKey}`}
                           type="button"
                           className={cn(
-                            "absolute left-0.5 right-0.5 rounded-lg border px-1 py-1 text-left shadow-sm sm:left-2 sm:right-2 sm:rounded-xl sm:px-3 sm:py-2",
+                            "absolute left-0.5 right-0.5 overflow-hidden rounded-lg border px-1 py-1 text-left shadow-sm sm:left-2 sm:right-2 sm:rounded-xl sm:px-3 sm:py-2",
                             meta.cardClassName
                           )}
                           style={{
