@@ -5,28 +5,54 @@ on:
   # Seed a cache that new PRs can restore.
   push:
     branches: [main]
-    paths:
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - '.cargo/**'
-      - '.sqlx/**'
-      - 'src/**'
-      - 'migrations/**'
-      - 'frontend/**'
-      - 'dockerfile.*'
-      - '.dockerignore'
-      - 'nginx.conf'
-      - 'compose.yaml'
-      - 'dev/**'
-      - 'scripts/dev'
-      - '.github/workflows/local-stack.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  check-for-changes:
+    # Manual runs and PRs at the API's 3,000-file limit always run smoke.
+    if: github.event_name != 'workflow_dispatch' && (github.event_name != 'pull_request' || github.event.pull_request.changed_files < 3000)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      smoke: ${{ steps.filter.outputs.smoke }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'push'
+        with:
+          fetch-depth: 2
+      - name: Check for local stack changes
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            smoke:
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.cargo/**'
+              - '.sqlx/**'
+              - 'src/**'
+              - 'migrations/**'
+              - 'frontend/**'
+              - 'dockerfile.backend'
+              - 'dockerfile.backend.dockerignore'
+              - 'dockerfile.frontend'
+              - 'dockerfile.frontend.dockerignore'
+              - '.dockerignore'
+              - 'nginx.conf'
+              - 'compose.yaml'
+              - 'dev/**'
+              - 'scripts/dev'
+              - '.github/workflows/local-stack.yml'
+
   worktree-smoke:
+    needs: check-for-changes
+    # Skip only on an explicit negative result; otherwise run unless cancelled.
+    if: ${{ !cancelled() && needs.check-for-changes.outputs.smoke != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
