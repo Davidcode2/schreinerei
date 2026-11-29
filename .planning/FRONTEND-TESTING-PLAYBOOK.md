@@ -54,7 +54,7 @@ Use `.agents/local/frontend-credentials.env`; it is ignored and must not be comm
 Flow:
 
 1. Open `/login`.
-2. Click `Mit Keycloak anmelden`.
+2. Click `Anmelden`.
 3. Fill the Keycloak username, then click `Sign In`.
 4. Fill the password, then click `Sign In`.
 5. Wait for `/auth/callback` to return to `/`.

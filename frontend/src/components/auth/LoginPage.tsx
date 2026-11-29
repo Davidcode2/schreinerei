@@ -16,7 +16,7 @@ export function LoginPage() {
           onClick={startLogin}
           className="w-full py-3 px-4 bg-primary text-primary-foreground rounded-xl font-medium text-sm hover:bg-primary/90 transition-all shadow-sm hover:shadow-md active:scale-[0.98]"
         >
-          Mit Keycloak anmelden
+          Anmelden
         </button>
         <Link
           to="/signup"
@@ -24,6 +24,10 @@ export function LoginPage() {
         >
           Neue Organisation erstellen
         </Link>
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          Nutzt Ihr Betrieb Schreinerei bereits? Wenn Sie noch keinen Zugang haben, bitten Sie
+          jemanden aus Ihrem Team um eine Einladung per E-Mail.
+        </p>
       </div>
     </div>
   )

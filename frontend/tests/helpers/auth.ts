@@ -10,7 +10,7 @@ export async function login(page: Page, attempt = 1) {
   await page.waitForLoadState('domcontentloaded');
   await page.waitForTimeout(1000);
   
-  const keycloakButton = page.locator('button:has-text("Keycloak"), button:has-text("anmelden")');
+  const keycloakButton = page.getByRole('button', { name: 'Anmelden', exact: true });
   const mainContent = page.locator('main');
   const hasStoredToken = async () =>
     page.evaluate(() => {
