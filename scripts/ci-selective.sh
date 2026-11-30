@@ -108,12 +108,34 @@ source_backend_env() {
   fi
 }
 
+check_rust_toolchain() {
+  local expected rustc_version cargo_version clippy_version fmt_version commit
+  expected=$(sed -n 's/^channel = "\([^"]*\)".*/\1/p' rust-toolchain.toml)
+  rustc_version=$(rustc --version)
+  cargo_version=$(cargo --version)
+  clippy_version=$(cargo clippy --version)
+  fmt_version=$(cargo fmt --version)
+  commit=$(rustc --version --verbose | sed -n 's/^commit-hash: //p')
+  if [[ "$rustc_version" != "rustc $expected "* ||
+        "$cargo_version" != "cargo $expected "* ||
+        "$clippy_version" != "clippy 0.${expected%.*} "* ||
+        -z "$commit" ||
+        "$clippy_version" != *"(${commit:0:10} "* ||
+        "$fmt_version" != *"(${commit:0:10} "* ]]; then
+    printf 'Rust toolchain mismatch. Expected Rust %s with matching Cargo, Clippy and rustfmt.\n' "$expected" >&2
+    printf '%s\n%s\n%s\n%s\n' "$rustc_version" "$cargo_version" "$clippy_version" "$fmt_version" >&2
+    printf 'Use rustup (or nix shell nixpkgs#rustup) so rust-toolchain.toml selects all tools.\n' >&2
+    return 1
+  fi
+}
+
 run_backend_clippy() {
   cargo clippy --all-targets --all-features -- -D warnings "${clippy_lints[@]}"
 }
 
 run_backend_fast() {
   printf 'Running backend fast checks...\n'
+  check_rust_toolchain
   source_backend_env
   cargo fmt -- --check
   run_backend_clippy
@@ -121,6 +143,7 @@ run_backend_fast() {
 
 run_backend_full() {
   printf 'Running backend CI-equivalent checks...\n'
+  check_rust_toolchain
   source_backend_env
   cargo fmt -- --check
   run_backend_clippy
@@ -172,7 +195,7 @@ else
       frontend/*|dockerfile.frontend|nginx.conf)
         run_frontend=true
         ;;
-      src/*|tests/*|migrations/*|Cargo.toml|Cargo.lock|clippy.toml|dockerfile.backend|dockerfile.backend.dockerignore|scripts/ci-selective.sh|.githooks/*)
+      src/*|tests/*|migrations/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|clippy.toml|dockerfile.backend|dockerfile.backend.dockerignore|scripts/ci-selective.sh|.githooks/*)
         run_backend=true
         ;;
       .github/workflows/*|.dockerignore)

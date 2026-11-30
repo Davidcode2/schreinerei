@@ -11,11 +11,17 @@ A multi-tenant construction management system built with Rust, Axum, and Postgre
 
 ## Prerequisites
 
-- Rust 1.70+ (edition 2021)
+- Rust 1.89.0 with Clippy and rustfmt (pinned in `rust-toolchain.toml`)
 - PostgreSQL 14+
 - Keycloak instance (for production auth)
 
 ## Local Development
+
+For local Rust commands, install [rustup](https://rustup.rs/) and ensure its
+`cargo`, `rustc`, `cargo-clippy`, and `cargo-fmt` shims come first on `PATH`.
+Rustup installs the pinned toolchain and components automatically. With Nix,
+run `nix shell nixpkgs#rustup` before running Cargo or Git hooks. Avoid mixing
+tools from system packages and Nix profiles.
 
 From any checkout or git worktree, with Docker and Compose v2.20+:
 
