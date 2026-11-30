@@ -51,6 +51,7 @@ jobs:
               - 'migrations/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
+              - 'rust-toolchain.toml'
               - 'dockerfile.backend'
               - 'dockerfile.backend.dockerignore'
               - 'dockerfile.frontend'
@@ -65,6 +66,7 @@ jobs:
               - 'migrations/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
+              - 'rust-toolchain.toml'
               - 'dockerfile.backend'
               - 'dockerfile.backend.dockerignore'
             contract:
@@ -84,6 +86,7 @@ jobs:
               - 'dockerfile.backend'
               - 'dockerfile.backend.dockerignore'
               - '.dockerignore'
+              - 'rust-toolchain.toml'
 
   backend-check:
     runs-on: ubuntu-latest
@@ -110,9 +113,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6.0.2
 
+      - name: Read Rust version
+        id: rust-version
+        run: echo "version=$(grep '^channel = ' rust-toolchain.toml | cut -d '"' -f 2)" >> "$GITHUB_OUTPUT"
+
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ steps.rust-version.outputs.version }}
           components: clippy, rustfmt
 
       - name: Cache Rust dependencies

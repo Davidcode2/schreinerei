@@ -44,6 +44,7 @@ jobs:
               - 'migrations/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
+              - 'rust-toolchain.toml'
               - 'dockerfile.backend'
               - 'dockerfile.backend.dockerignore'
             contract:
@@ -63,6 +64,7 @@ jobs:
               - 'dockerfile.backend'
               - 'dockerfile.backend.dockerignore'
               - '.dockerignore'
+              - 'rust-toolchain.toml'
 
   test:
     runs-on: ubuntu-latest
@@ -87,8 +89,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read Rust version
+        id: rust-version
+        run: echo "version=$(grep '^channel = ' rust-toolchain.toml | cut -d '"' -f 2)" >> "$GITHUB_OUTPUT"
+
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust-version.outputs.version }}
 
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2.9.3
@@ -142,9 +150,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Read Rust version
+        id: rust-version
+        run: echo "version=$(grep '^channel = ' rust-toolchain.toml | cut -d '"' -f 2)" >> "$GITHUB_OUTPUT"
+
       - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ steps.rust-version.outputs.version }}
           components: clippy, rustfmt
 
       - name: Check formatting
